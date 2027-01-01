@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#060911">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<title>ARNAB_OPS // AI</title>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><div class="dot"></div>ARNAB_OPS <span class="ver">v5.0</span></div>
+    <div class="hdr-actions">
+      <button id="langBtn" class="pill-btn active" onclick="toggleLang()">Banglish</button>
+      <button class="pill-btn" onclick="document.getElementById('chat').innerHTML=''">Clear</button>
+    </div>
+  </header>
+  <div class="controls">
+    <div class="seg">
+      <button id="engQuick" class="active" onclick="setEngine('quick')">⚡ Quick</button>
+      <button id="engSquad" onclick="setEngine('squad')">🧠 Squad</button>
+    </div>
+    <button class="mode-chip active" onclick="setMode('1',this)">Cyber Lab</button>
+    <button class="mode-chip" onclick="setMode('2',this)">Class 12</button>
+    <button class="mode-chip" onclick="setMode('3',this)">Code Audit</button>
+    <button class="mode-chip" onclick="setMode('4',this)">Script</button>
+  </div>
+  <div id="chat">
+    <div class="welcome" id="welcomeBox">
+      <h1>ARNAB_OPS ONLINE</h1>
+      <p>Live Web Search • Multi-Agent Squad • PDF Reader • Hindi Jarvis</p>
+      <div class="quick-grid">
+        <div class="q-card" onclick="quickAsk('Latest critical cybersecurity vulnerability 2026')"><span>⚡ LIVE WEB</span>Latest critical CVE & cyber news</div>
+        <div class="q-card" onclick="quickAsk('Zero-Day Exploit ki ebong kibhabe kaj kore?')"><span>🛡️ CYBER LAB</span>Zero-Day Exploit & defense</div>
+        <div class="q-card" onclick="quickAsk('Class 12 Physics Gauss Law formula and applications')"><span>📘 CLASS 12</span>Gauss Law quick revision</div>
+        <div class="q-card" onclick="quickAsk('How to secure a Python API against SQL injection')"><span>💻 CODE AUDIT</span>Prevent SQL Injection in Python</div>
+      </div>
+    </div>
+  </div>
+  <div class="composer-wrap">
+    <div id="filePreview"><span id="fileNameLabel"></span><button onclick="clearFile()">×</button></div>
+    <div class="composer">
+      <input type="file" id="fileInput" hidden onchange="onFilePick(this)">
+      <button class="icon-btn" onclick="document.getElementById('fileInput').click()">📎</button>
+      <textarea id="promptInput" rows="1" placeholder="Ask ARNAB_OPS anything..."></textarea>
+      <button id="sendBtn" onclick="sendQuery()">➤</button>
+    </div>
+  </div>
+</div>
+<script>
+let engine='quick',mode='1',lang='Banglish',selectedFile=null,busy=false;
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+const chat=document.getElementById('chat'),inp=document.getElementById('promptInput'),sendBtn=document.getElementById('sendBtn');
+inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,110)+'px';});
+function toggleLang(){lang=lang==='Banglish'?'English':'Banglish';document.getElementById('langBtn').textContent=lang;}
+function setEngine(v){engine=v;document.getElementById('engQuick').classList.toggle('active',v==='quick');document.getElementById('engSquad').classList.toggle('active',v==='squad');}
+function setMode(v,el){mode=v;document.querySelectorAll('.mode-chip').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function onFilePick(i){if(i.files&&i.files[0]){selectedFile=i.files[0];document.getElementById('fileNameLabel').textContent='📎 '+selectedFile.name;document.getElementById('filePreview').style.display='flex';}}
+function clearFile(){selectedFile=null;document.getElementById('fileInput').value='';document.getElementById('filePreview').style.display='none';}
+function quickAsk(t){inp.value=t;sendQuery();}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderMd(raw){
+  const blks=[],inls=[];
+  let t=raw.replace(/```[a-zA-Z0-9_+-]*\n?([\s\S]*?)```/g,(_,b)=>{blks.push('<pre><code>'+esc(b.replace(/^\n|\n$/g,''))+'</code></pre>');return '@@B'+(blks.length-1)+'@@';});
+  t=t.replace(/`([^`\n]+)`/g,(_,b)=>{inls.push('<code>'+esc(b)+'</code>');return '@@I'+(inls.length-1)+'@@';});
+  t=esc(t).replace(/^#{1,6}\s+(.+)$/gm,(_,h)=>'<h3>'+h.replace(/\*\*/g,'')+'</h3>')
+    .replace(/^\s*([*\-_]{3,})\s*$/gm,'<hr>')
+    .replace(/\*\*([^\n]+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/(?<!\*)\*([^\s*\n](?:[^\n]*?[^\s*\n])?)\*(?!\*)/g,'<em>$1</em>');
+  let out=[],inL=false;
+  for(const ln of t.split('\n')){
+    const m=ln.match(/^\s*[\*\-•]\s+(.+)$/);
+    if(m){if(!inL){out.push('<ul>');inL=true;}out.push('<li>'+m[1]+'</li>');}
+    else{if(inL){out.push('</ul>');inL=false;}out.push(ln);}
+  }
+  if(inL)out.push('</ul>');
+  t=out.join('\n').replace(/\n/g,'<br>').replace(/<\/h3><br>/g,'</h3>').replace(/<\/ul><br>/g,'</ul>').replace(/<hr><br>/g,'<hr>');
+  inls.forEach((v,i)=>t=t.replace('@@I'+i+'@@',v));
+  blks.forEach((v,i)=>t=t.replace('@@B'+i+'@@',v));
+  return t;
+}
+async function sendQuery(){
+  if(busy)return;
+  const text=inp.value.trim();
+  if(!text&&!selectedFile)return;
+  const wb=document.getElementById('welcomeBox'); if(wb)wb.remove();
+  busy=true; sendBtn.disabled=true;
+  const uW=document.createElement('div'); uW.className='msg user';
+  const uB=document.createElement('div'); uB.className='bubble-user';
+  uB.innerHTML=selectedFile?'<div class="file-badge">📎 '+esc(selectedFile.name)+'</div><div>'+esc(text||'Analyze file')+'</div>':esc(text);
+  uW.appendChild(uB); chat.appendChild(uW);
+  const fd=new FormData();
+  fd.append('prompt',text); fd.append('engine',engine); fd.append('mode',mode); fd.append('lang',lang);
+  if(selectedFile)fd.append('file',selectedFile);
+  inp.value=''; inp.style.height='auto'; clearFile();
+  const aW=document.createElement('div'); aW.className='msg ai';
+  const card=document.createElement('div'); card.className='card-ai';
+  const st=document.createElement('div'); st.className='status-bar'; st.innerHTML='<div class="spin"></div><span>Connecting...</span>';
+  const body=document.createElement('div'); body.className='ai-body';
+  const srcs=document.createElement('div'); srcs.className='sources';
+  const acts=document.createElement('div'); acts.className='ai-actions'; acts.style.display='none';
+  card.append(st,body,srcs,acts); aW.appendChild(card); chat.appendChild(aW); chat.scrollTop=chat.scrollHeight;
+  let raw='';
+  try{
+    const res=await fetch('/api/ask',{method:'POST',body:fd});
+    if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||'Server error');
+    const rd=res.body.getReader(),dec=new TextDecoder(); let buf='';
+    while(true){
+      const {value,done}=await rd.read(); if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const parts=buf.split('\n\n'); buf=parts.pop();
+      for(const p of parts){
+        if(!p.startsWith('data: '))continue;
+        const ev=JSON.parse(p.slice(6));
+        if(ev.type==='status')st.innerHTML='<div class="spin"></div><span>'+esc(ev.text)+'</span>';
+        else if(ev.type==='chunk'){raw+=ev.text;body.innerHTML=renderMd(raw);chat.scrollTop=chat.scrollHeight;}
+        else if(ev.type==='sources'&&ev.items){
+          srcs.innerHTML='';
+          ev.items.forEach(s=>{const a=document.createElement('a');a.className='src-chip';a.href=s.uri;a.target='_blank';a.textContent='🌐 '+s.title;srcs.appendChild(a);});
+        }else if(ev.type==='error')throw new Error(ev.text);
+      }
+    }
+    st.className='status-bar done'; st.textContent=(engine==='quick'?'⚡ Quick':'🧠 Squad')+' • '+lang;
+    if(raw.trim()){
+      acts.style.display='flex';
+      const vb=document.createElement('button'); vb.className='act-btn'; vb.textContent='🔊 Hindi Voice';
+      vb.onclick=()=>playVoice(raw,vb,acts);
+      const cb=document.createElement('button'); cb.className='act-btn'; cb.textContent='📋 Copy';
+      cb.onclick=()=>{navigator.clipboard.writeText(raw);cb.textContent='✅ Copied';setTimeout(()=>cb.textContent='📋 Copy',1500);};
+      acts.append(vb,cb);
+    }
+  }catch(e){st.className='status-bar done';st.style.color='#f87171';st.textContent='Error: '+e.message;}
+  finally{busy=false;sendBtn.disabled=false;chat.scrollTop=chat.scrollHeight;}
+}
+async function playVoice(text,btn,box){
+  btn.disabled=true; btn.textContent='⏳ Jarvis...';
+  try{
+    const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    if(!res.ok)throw new Error();
+    const url=URL.createObjectURL(await res.blob());
+    let w=box.querySelector('.audio-wrap');
+    if(!w){w=document.createElement('div');w.className='audio-wrap';box.appendChild(w);}
+    w.innerHTML='<audio controls autoplay src="'+url+'"></audio>';
+    btn.textContent='🔊 Replay Hindi';
+  }catch{btn.textContent='❌ Voice Error';}
+  finally{btn.disabled=false;}
+}
+</script>
+</body>
+</html>
